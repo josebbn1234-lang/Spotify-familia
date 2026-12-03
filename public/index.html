@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify Família — Controle de Pagamentos</title>
+  <style>
+    :root {
+      --verde: #1db954; --verde-esc: #169c46; --fundo: #121212; --card: #1e1e1e;
+      --card2: #2a2a2a; --texto: #f5f5f5; --cinza: #a7a7a7; --vermelho: #e5484d; --erro-login: #f15e6c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto); min-height: 100vh; }
+    [hidden] { display: none !important; }
+    .container { max-width: 900px; margin: 0 auto; padding: 24px 16px 60px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+    h1 { font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    h1 .logo { width: 34px; height: 34px; border-radius: 50%; background: var(--verde); display: grid; place-items: center; color: #000; font-weight: 900; }
+    .mes-nav { display: flex; align-items: center; gap: 8px; }
+    .mes-nav input { background: var(--card2); color: var(--texto); border: 1px solid #3a3a3a; border-radius: 8px; padding: 8px 10px; font-size: 1rem; }
+    button { cursor: pointer; border: none; border-radius: 999px; font-weight: 700; font-size: .95rem; padding: 10px 18px; transition: .15s; }
+    .btn-verde { background: var(--verde); color: #000; }
+    .btn-verde:hover { background: var(--verde-esc); }
+    .btn-verde:disabled { background: #3a3a3a; color: var(--cinza); cursor: not-allowed; }
+    .btn-sec { background: var(--card2); color: var(--texto); }
+    .btn-sec:hover { background: #3a3a3a; }
+    .btn-perigo { background: var(--vermelho); color: #fff; }
+    .btn-perigo:hover { background: #c93a3f; }
+    .btn-icone { background: transparent; color: var(--cinza); padding: 6px 10px; }
+    .btn-icone:hover { color: var(--texto); background: var(--card2); }
+
+    /* Barra de boas-vindas */
+    .barra-usuario { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 14px; color: var(--cinza); font-size: .95rem; }
+    .barra-usuario b { color: var(--texto); }
+    .barra-usuario button { padding: 6px 14px; font-size: .85rem; }
+
+    .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .box { background: var(--card); border-radius: 12px; padding: 16px; }
+    .box small { color: var(--cinza); display: block; margin-bottom: 6px; }
+    .box strong { font-size: 1.4rem; }
+    .box .sub { color: var(--cinza); font-size: .8rem; margin-top: 4px; }
+    .barra { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+    .barra div { height: 100%; background: var(--verde); width: 0; transition: width .3s; }
+
+    .topo-lista { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 12px; gap: 10px; flex-wrap: wrap; }
+    .topo-lista h2 { font-size: 1.1rem; }
+    .lista { display: flex; flex-direction: column; gap: 10px; }
+    .item { background: var(--card); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; border-left: 4px solid var(--vermelho); }
+    .item.pago { border-left-color: var(--verde); }
+    .item.saiu { opacity: .55; border-left-color: #555; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+    .info { flex: 1; min-width: 0; }
+    .info .nome { font-weight: 700; }
+    .info .contato { color: var(--cinza); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .valor { font-weight: 700; white-space: nowrap; }
+    .status { font-size: .8rem; color: var(--cinza); }
+    .acoes { display: flex; align-items: center; gap: 4px; }
+    .toggle { padding: 8px 14px; font-size: .85rem; }
+    .toggle.pago { background: var(--verde); color: #000; }
+    .toggle.pendente { background: transparent; color: var(--vermelho); border: 1px solid var(--vermelho); }
+    .vazio { text-align: center; color: var(--cinza); padding: 40px 16px; background: var(--card); border-radius: 12px; }
+
+    .historico { margin-top: 28px; }
+    .historico h2 { font-size: 1.1rem; margin-bottom: 12px; }
+    .tabela-rolagem { overflow-x: auto; border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); }
+    th, td { padding: 10px 14px; text-align: left; white-space: nowrap; }
+    th { color: var(--cinza); font-weight: 600; font-size: .85rem; background: var(--card2); }
+    tr + tr td { border-top: 1px solid #2a2a2a; }
+
+    /* Modais */
+    .modal-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+    .modal-fundo.aberto { display: flex; }
+    .modal { background: var(--card); border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; }
+    .modal h3 { margin-bottom: 16px; }
+    .modal p { color: var(--cinza); line-height: 1.5; margin-bottom: 10px; font-size: .95rem; }
+    .campo { margin-bottom: 14px; }
+    .campo label { display: block; font-size: .85rem; color: var(--cinza); margin-bottom: 6px; }
+    .campo input { width: 100%; background: var(--card2); border: 1px solid #3a3a3a; color: var(--texto); border-radius: 8px; padding: 10px 12px; font-size: 1rem; }
+    .campo input:focus { outline: 2px solid var(--verde); border-color: transparent; }
+    .calculo { background: var(--card2); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+    .calculo small { color: var(--cinza); display: block; margin-bottom: 4px; }
+    .calculo strong { color: var(--verde); font-size: 1.3rem; }
+    .calculo .conta { color: var(--cinza); font-size: .8rem; margin-top: 4px; }
+    .erro { color: var(--vermelho); font-size: .85rem; min-height: 1.2em; margin-bottom: 8px; }
+    .modal .botoes { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+
+    .aviso { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--texto); color: #000; padding: 10px 18px; border-radius: 8px; font-weight: 600; opacity: 0; transition: .25s; pointer-events: none; z-index: 20; }
+    .aviso.show { opacity: 1; }
+
+    /* ---------- Tela de login ---------- */
+    .tela-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(circle at 50% 0%, #1d3b29 0%, #121212 70%); }
+    .login-card { background: #000; width: 100%; max-width: 380px; border-radius: 16px; padding: 32px 24px; }
+    .login-logo { width: 64px; height: 64px; border-radius: 50%; background: #1db954; display: grid; place-items: center; margin: 0 auto 16px; }
+    .login-logo svg { width: 36px; height: 36px; fill: #000; }
+    .login-card h2 { text-align: center; font-size: 1.5rem; }
+    .login-sub { text-align: center; color: var(--cinza); margin: 6px 0 24px; font-size: .95rem; }
+    .login-campo { margin-bottom: 14px; }
+    .login-campo label { display: block; font-size: .85rem; color: var(--cinza); margin-bottom: 6px; }
+    .login-campo input { width: 100%; height: 48px; background: var(--card2); border: 1px solid #3a3a3a; color: var(--texto); border-radius: 8px; padding: 0 12px; font-size: 1rem; }
+    .login-campo input:focus { outline: 2px solid var(--verde); border-color: transparent; }
+    /* Senha: caixa + botão do olho lado a lado, botão fora da caixa */
+    .senha-linha { display: flex; gap: 8px; }
+    .senha-linha input { flex: 1 1 auto; min-width: 0; width: auto; }
+    .senha-linha .olho { flex: 0 0 48px; width: 48px; height: 48px; padding: 0; border-radius: 8px; background: var(--card2); border: 1px solid #3a3a3a; color: var(--cinza); display: grid; place-items: center; }
+    .senha-linha .olho:hover { background: #3a3a3a; }
+    .senha-linha .olho.ativo { color: var(--verde); }
+    .senha-linha .olho svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .olho .riscado { display: none; }
+    .olho.ativo .riscado { display: block; }
+    .login-erro { color: var(--erro-login); font-size: .9rem; min-height: 1.3em; margin-bottom: 12px; }
+    .entrar { display: block; width: 100%; height: 48px; background: var(--verde); color: #000; border-radius: 999px; font-size: 1rem; }
+    .entrar:hover { background: var(--verde-esc); }
+    .entrar:disabled { opacity: .6; cursor: wait; }
+
+    /* Seleção e cobranças */
+    .check { width: 44px; height: 44px; display: grid; place-items: center; flex-shrink: 0; cursor: pointer; margin: -8px -8px -8px -12px; }
+    .check input { width: 22px; height: 22px; accent-color: var(--verde); cursor: pointer; }
+    .sel-topo { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; margin-bottom: 10px; color: var(--cinza); font-size: .9rem; }
+    .sel-topo label { display: flex; align-items: center; cursor: pointer; }
+    .sel-topo .check { margin: 0; }
+    .btn-link { background: transparent; color: var(--verde); padding: 10px 6px; font-size: .9rem; min-height: 44px; }
+    .btn-link:hover { text-decoration: underline; }
+    .selos { margin-left: 6px; font-size: .85rem; white-space: nowrap; }
+    .barra-sel { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid #333; padding: 10px 16px; display: none; align-items: center; justify-content: center; gap: 8px 10px; flex-wrap: wrap; z-index: 9; }
+    .barra-sel.aberta { display: flex; }
+    .barra-sel span { font-weight: 700; margin-right: 6px; }
+    .barra-sel button { padding: 10px 16px; }
+    body.com-barra .container { padding-bottom: 130px; }
+    body.com-barra .aviso { bottom: 90px; }
+    .modal.larga { max-width: 560px; }
+    .modal { max-height: 92vh; overflow-y: auto; }
+    .campo textarea { width: 100%; min-height: 90px; resize: vertical; background: var(--card2); border: 1px solid #3a3a3a; color: var(--texto); border-radius: 8px; padding: 10px 12px; font-size: 1rem; font-family: inherit; }
+    .campo textarea:focus { outline: 2px solid var(--verde); border-color: transparent; }
+    .campo-linha { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .campo-linha label { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--texto); }
+    .campo-linha input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--verde); }
+    .campo-linha input[type=number] { width: 80px; }
+    .previa { white-space: pre-wrap; background: var(--card2); border-radius: 10px; padding: 12px; font-size: .9rem; line-height: 1.45; margin-bottom: 10px; word-break: break-word; }
+    .previa b { display: block; margin-bottom: 6px; }
+    .aviso-pix { color: var(--erro-login); font-size: .85rem; margin-bottom: 10px; }
+    .res-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #2a2a2a; font-size: .95rem; }
+    .res-linha:first-child { border-top: none; }
+    .res-ok { color: var(--verde); }
+    .res-erro { color: var(--erro-login); font-size: .85rem; }
+    .btn-zap { display: inline-block; background: var(--verde); color: #000; font-weight: 700; font-size: .85rem; padding: 10px 14px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+    .info-cfg { color: var(--cinza); font-size: .85rem; margin-bottom: 14px; line-height: 1.5; }
+    .modal h4 { margin: 18px 0 8px; font-size: 1rem; }
+
+    @media (max-width: 560px) {
+      .item { flex-wrap: wrap; }
+      .acoes { width: 100%; justify-content: space-between; }
+      th, td { padding: 8px 10px; font-size: .85rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ========== Tela de login ========== -->
+  <div class="tela-login" id="telaLogin" hidden>
+    <form class="login-card" id="formLogin" novalidate>
+      <div class="login-logo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.52 17.34c-.24.36-.66.48-1.02.24-2.82-1.74-6.36-2.1-10.56-1.14-.42.12-.78-.18-.9-.54-.12-.42.18-.78.54-.9 4.56-1.02 8.52-.6 11.64 1.32.42.18.48.66.3 1.02zm1.5-3.3c-.3.42-.84.6-1.26.3-3.24-1.98-8.16-2.58-11.94-1.38-.48.12-.99-.12-1.14-.6-.12-.48.12-.99.6-1.14 4.38-1.32 9.78-.66 13.5 1.62.36.18.54.78.24 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.3c-.6.18-1.2-.18-1.38-.72-.18-.6.18-1.2.72-1.38 4.26-1.26 11.28-1.02 15.72 1.62.54.3.72 1.02.42 1.56-.3.42-1.02.6-1.56.3z"/></svg>
+      </div>
+      <h2>Spotify Família</h2>
+      <p class="login-sub">Controle de pagamentos do plano</p>
+
+      <div class="login-campo">
+        <label for="lUsuario">Usuário</label>
+        <input id="lUsuario" autocomplete="username" autocapitalize="none" spellcheck="false" />
+      </div>
+      <div class="login-campo">
+        <label for="lSenha">Senha</label>
+        <div class="senha-linha">
+          <input id="lSenha" type="password" autocomplete="current-password" />
+          <button type="button" class="olho" id="btnOlho" title="Mostrar senha" aria-label="Mostrar senha">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+              <circle cx="12" cy="12" r="3"/>
+              <line class="riscado" x1="3" y1="3" x2="21" y2="21"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="login-erro" id="loginErro" role="alert"></div>
+      <button type="submit" class="entrar" id="btnEntrar">Entrar</button>
+    </form>
+  </div>
+
+  <!-- ========== Sistema ========== -->
+  <div class="container" id="sistema" hidden>
+    <div class="barra-usuario">
+      <span>Olá, <b>Maria Sophia</b></span>
+      <button type="button" class="btn-sec" id="btnConfig" title="Configurações" aria-label="Configurações">⚙</button>
+      <button type="button" class="btn-sec" id="btnSair">Sair</button>
+    </div>
+
+    <header>
+      <h1><span class="logo">♪</span> Spotify Família</h1>
+      <div class="mes-nav">
+        <button class="btn-sec" id="mesAnterior" title="Mês anterior">‹</button>
+        <input type="month" id="mes" />
+        <button class="btn-sec" id="mesProximo" title="Próximo mês">›</button>
+      </div>
+    </header>
+
+    <section class="resumo">
+      <div class="box"><small>Valor do plano</small><strong id="rPlano">R$ 0,00</strong><div class="sub" id="rPlanoSub"></div></div>
+      <div class="box"><small>Cada um paga</small><strong id="rCada">R$ 0,00</strong><div class="sub" id="rCadaSub"></div></div>
+      <div class="box"><small>Recebido no mês</small><strong id="rRecebido">R$ 0,00</strong>
+        <div class="barra"><div id="rBarra"></div></div></div>
+      <div class="box"><small>Falta receber</small><strong id="rFalta">R$ 0,00</strong></div>
+    </section>
+
+    <div class="topo-lista">
+      <h2>Pagamentos de <span id="mesTitulo"></span></h2>
+      <button class="btn-verde" id="btnAdicionar">+ Adicionar integrante</button>
+    </div>
+    <div class="sel-topo" id="selTopo" hidden>
+      <label><span class="check"><input type="checkbox" id="selTodos" /></span> Selecionar todos</label>
+      <button type="button" class="btn-link" id="selPendentes">Selecionar pendentes</button>
+    </div>
+    <div class="lista" id="lista"></div>
+
+    <section class="historico">
+      <h2>Histórico</h2>
+      <div id="historico"></div>
+    </section>
+  </div>
+
+  <!-- Formulário de integrante -->
+  <div class="modal-fundo" id="modal">
+    <form class="modal" id="form" novalidate>
+      <h3 id="formTitulo">Novo integrante</h3>
+      <input type="hidden" id="fId" />
+      <div class="campo"><label for="fNome">Nome</label><input id="fNome" required placeholder="Ex: Maria Silva" /></div>
+      <div class="campo"><label for="fEmail">E-mail</label><input id="fEmail" type="email" required placeholder="maria@email.com" /></div>
+      <div class="campo"><label for="fTel">Telefone</label><input id="fTel" type="tel" required placeholder="(83) 99999-9999" /></div>
+      <div class="calculo">
+        <small>Valor calculado automaticamente</small>
+        <strong id="calcValor">R$ 0,00</strong>
+        <div class="conta" id="calcConta"></div>
+      </div>
+      <div class="erro" id="fErro"></div>
+      <div class="botoes">
+        <button type="button" class="btn-sec" id="btnCancelar">Cancelar</button>
+        <button type="submit" class="btn-verde">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: tirar do plano -->
+  <div class="modal-fundo" id="modalSair">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sairTitulo">
+      <h3 id="sairTitulo"></h3>
+      <p id="sairTexto"></p>
+      <p id="sairTexto2"></p>
+      <div class="botoes">
+        <button type="button" class="btn-sec" id="sairCancelar">Cancelar</button>
+        <button type="button" class="btn-sec" id="sairApagar">Apagar de vez</button>
+        <button type="button" class="btn-perigo" id="sairSaiu">Saiu a partir deste mês</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de ações da seleção -->
+  <div class="barra-sel" id="barraSel">
+    <span id="selContagem">0 selecionados</span>
+    <button type="button" class="btn-verde" id="btnEnvEmail">Enviar e-mail</button>
+    <button type="button" class="btn-verde" id="btnEnvZap">Enviar WhatsApp</button>
+    <button type="button" class="btn-sec" id="btnLimpar">Limpar</button>
+  </div>
+
+  <!-- Modal: envio de cobranças -->
+  <div class="modal-fundo" id="modalEnvio">
+    <div class="modal larga" role="dialog" aria-modal="true" aria-labelledby="envTitulo">
+      <h3 id="envTitulo"></h3>
+      <div id="envCorpo"></div>
+      <div class="botoes">
+        <button type="button" class="btn-sec" id="envFechar">Cancelar</button>
+        <button type="button" class="btn-verde" id="envConfirmar">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: configurações -->
+  <div class="modal-fundo" id="modalCfg">
+    <form class="modal larga" id="formCfg" novalidate>
+      <h3>Configurações</h3>
+      <div class="info-cfg" id="cfgInfo"></div>
+      <div class="campo"><label for="cPix">Chave Pix</label><input id="cPix" maxlength="200" /></div>
+      <div class="campo"><label for="cAssunto">Assunto do e-mail</label><input id="cAssunto" maxlength="200" /></div>
+      <div class="campo"><label for="cEmailTexto">Texto do e-mail</label><textarea id="cEmailTexto" maxlength="2000"></textarea></div>
+      <div class="campo"><label for="cZapTexto">Texto do WhatsApp</label><textarea id="cZapTexto" maxlength="2000"></textarea>
+        <div class="dica" style="font-size:.78rem;color:var(--cinza);margin-top:4px">Variáveis: {nome} {valor} {mes} {pix} {quantidade}</div></div>
+      <div class="campo campo-linha">
+        <label><input type="checkbox" id="cAtivo" /> Envio automático ligado</label>
+        <label>Dia do mês: <input id="cDia" type="number" min="1" max="28" style="background:var(--card2);border:1px solid #3a3a3a;color:var(--texto);border-radius:8px;padding:8px" /></label>
+      </div>
+      <div class="dica" style="font-size:.78rem;color:var(--cinza);margin:-6px 0 12px">Todo dia às 9h (Fortaleza) o sistema manda e-mail para quem está pendente no mês, uma vez por pessoa.</div>
+      <div class="erro" id="cfgErro"></div>
+      <div class="botoes">
+        <button type="button" class="btn-sec" id="cfgFechar">Fechar</button>
+        <button type="submit" class="btn-verde">Salvar</button>
+      </div>
+      <h4>Últimos 30 envios</h4>
+      <div id="cfgEnvios"></div>
+    </form>
+  </div>
+
+  <div class="aviso" id="aviso"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const nomeMes = (m) => {
+      const [a, mm] = m.split('-');
+      const txt = new Date(a, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      const t = txt.charAt(0).toUpperCase() + txt.slice(1);
+      return t;
+    };
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const plural = (n) => `${n} integrante${n === 1 ? '' : 's'}`;
+    const MAX = 6;
+
+    let dadosMes = null;      // resposta de /api/mes/:mes
+    let integrantes = [];
+    let sairam = [];
+    let logado = false;
+
+    // ---------- Chamadas à API ----------
+    async function api(url, opcoes = {}) {
+      const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opcoes });
+      const dados = await r.json().catch(() => ({}));
+      if (r.status === 401) { mostrarLogin(); throw new Error(dados.erro || 'Sessão expirada.'); }
+      if (!r.ok) throw new Error(dados.erro || 'Erro no servidor');
+      return dados;
+    }
+
+    function aviso(msg) {
+      const a = $('aviso'); a.textContent = msg; a.classList.add('show');
+      clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('show'), 2200);
+    }
+
+    // ---------- Login ----------
+    function mostrarLogin() {
+      logado = false;
+      $('sistema').hidden = true;
+      $('telaLogin').hidden = false;
+      $('lSenha').value = '';
+      $('lSenha').type = 'password';
+      $('btnOlho').classList.remove('ativo');
+      fecharForm(); fecharSair(); fecharEnvio(); fecharCfg();
+      sel.clear();
+    }
+    function mostrarSistema() {
+      logado = true;
+      $('telaLogin').hidden = true;
+      $('sistema').hidden = false;
+      carregarCfg();
+      carregar();
+    }
+
+    $('btnOlho').onclick = () => {
+      const mostrar = $('lSenha').type === 'password';
+      $('lSenha').type = mostrar ? 'text' : 'password';
+      $('btnOlho').classList.toggle('ativo', mostrar);
+      $('btnOlho').title = mostrar ? 'Ocultar senha' : 'Mostrar senha';
+      $('btnOlho').setAttribute('aria-label', $('btnOlho').title);
+    };
+
+    $('formLogin').onsubmit = async (e) => {
+      e.preventDefault();
+      $('loginErro').textContent = '';
+      $('btnEntrar').disabled = true;
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario: $('lUsuario').value, senha: $('lSenha').value }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { $('loginErro').textContent = d.erro || 'Não foi possível entrar.'; return; }
+        $('lSenha').value = '';
+        mostrarSistema();
+      } catch { $('loginErro').textContent = 'Erro de conexão com o servidor.'; }
+      finally { $('btnEntrar').disabled = false; }
+    };
+
+    $('btnSair').onclick = async () => {
+      try { await fetch('/api/logout', { method: 'POST' }); } catch {}
+      mostrarLogin();
+    };
+
+    // ---------- Mês ----------
+    const hoje = new Date();
+    $('mes').value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+    function mudarMes(delta) {
+      const [a, m] = $('mes').value.split('-').map(Number);
+      const d = new Date(a, m - 1 + delta, 1);
+      sel.clear();
+      $('mes').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      carregar();
+    }
+    $('mesAnterior').onclick = () => mudarMes(-1);
+    $('mesProximo').onclick = () => mudarMes(1);
+    $('mes').onchange = () => { sel.clear(); carregar(); };
+
+    // ---------- Carregar e desenhar ----------
+    async function carregar() {
+      const mes = $('mes').value;
+      if (!mes || !logado) return;
+      try {
+        dadosMes = await api(`/api/mes/${mes}`);
+        integrantes = dadosMes.integrantes;
+        sairam = dadosMes.sairam;
+        for (const id of [...sel]) if (!integrantes.some(i => i.id === id)) sel.delete(id);
+        desenhar(mes);
+        carregarHistorico();
+      } catch (e) { if (logado) aviso(e.message); }
+    }
+
+    function desenhar(mes) {
+      const { quantidade: qtd, valorPorPessoa: vpp, valorPlano } = dadosMes;
+      $('mesTitulo').textContent = nomeMes(mes);
+
+      const pagos = integrantes.filter(i => i.pago_em).length;
+      const total = Math.round(qtd * vpp * 100) / 100;
+      const recebido = Math.round(pagos * vpp * 100) / 100;
+
+      $('rPlano').textContent = brl(valorPlano);
+      $('rPlanoSub').textContent = qtd ? `${brl(valorPlano)} ÷ ${plural(qtd)}` : 'Sem integrantes neste mês';
+      $('rCada').textContent = brl(vpp);
+      $('rCadaSub').textContent = `${qtd} de ${MAX} vagas`;
+      $('rRecebido').textContent = brl(recebido);
+      $('rFalta').textContent = brl(Math.max(total - recebido, 0));
+      $('rBarra').style.width = total ? `${Math.min(recebido / total * 100, 100)}%` : '0';
+      $('btnAdicionar').disabled = qtd >= MAX;
+      $('btnAdicionar').title = qtd >= MAX ? 'Plano cheio (6 integrantes)' : '';
+
+      $('selTopo').hidden = !integrantes.length;
+      atualizarSel();
+
+      if (!integrantes.length && !sairam.length) {
+        $('lista').innerHTML = '<div class="vazio">Nenhum integrante ainda.<br>Clique em <b>+ Adicionar integrante</b> para começar.</div>';
+        return;
+      }
+
+      const ativos = integrantes.map(i => {
+        const pago = !!i.pago_em;
+        const dataPg = pago ? new Date(i.pago_em.replace(' ', 'T')).toLocaleDateString('pt-BR') : '';
+        return `
+          <div class="item ${pago ? 'pago' : ''}">
+            <label class="check" title="Selecionar"><input type="checkbox" data-id="${Number(i.id)}" ${sel.has(i.id) ? 'checked' : ''} onchange="alternarSel(${Number(i.id)}, this.checked)" aria-label="Selecionar ${esc(i.nome)}" /></label>
+            <div class="avatar">${esc(i.nome.trim()[0].toUpperCase())}</div>
+            <div class="info">
+              <div class="nome">${esc(i.nome)}<span class="selos">${selosEnvio(i)}</span></div>
+              <div class="contato">${esc(i.email)} · ${esc(i.telefone)}</div>
+            </div>
+            <div class="acoes">
+              <div>
+                <div class="valor">${brl(vpp)}</div>
+                <div class="status">${pago ? 'Pago em ' + esc(dataPg) : 'Pendente'}</div>
+              </div>
+              <button class="toggle ${pago ? 'pago' : 'pendente'}" onclick="alternarPagamento(${Number(i.id)}, ${pago})">
+                ${pago ? '✓ Pago' : 'Marcar pago'}
+              </button>
+              <button class="btn-icone" title="Editar" onclick="abrirForm(${Number(i.id)})">✎</button>
+              <button class="btn-icone" title="Tirar do plano" onclick="abrirSair(${Number(i.id)})">✕</button>
+            </div>
+          </div>`;
+      });
+
+      const saiu = sairam.map(i => `
+          <div class="item saiu">
+            <div class="avatar">${esc(i.nome.trim()[0].toUpperCase())}</div>
+            <div class="info">
+              <div class="nome">${esc(i.nome)}</div>
+              <div class="contato">Saiu do plano em ${esc(nomeMes(mes))}</div>
+            </div>
+          </div>`);
+
+      $('lista').innerHTML = ativos.concat(saiu).join('');
+    }
+
+    async function carregarHistorico() {
+      try {
+        const h = await api('/api/historico');
+        if (!h.length) { $('historico').innerHTML = '<div class="vazio">Nenhum pagamento registrado ainda.</div>'; return; }
+        $('historico').innerHTML = `
+          <div class="tabela-rolagem"><table>
+            <tr><th>Mês</th><th>Integrantes</th><th>Cada um</th><th>Pagos</th><th>Recebido</th></tr>
+            ${h.map(l => `<tr><td>${esc(nomeMes(l.mes))}</td><td>${Number(l.integrantes)}</td><td>${brl(l.valorPorPessoa)}</td><td>${Number(l.pagos)}/${Number(l.integrantes)}</td><td>${brl(l.recebido)}</td></tr>`).join('')}
+          </table></div>`;
+      } catch {}
+    }
+
+    // ---------- Ações ----------
+    async function alternarPagamento(id, estaPago) {
+      try {
+        await api('/api/pagamentos', {
+          method: estaPago ? 'DELETE' : 'POST',
+          body: JSON.stringify({ integranteId: id, mes: $('mes').value }),
+        });
+        aviso(estaPago ? 'Pagamento desmarcado' : 'Pagamento registrado ✓');
+        carregar();
+      } catch (e) { if (logado) aviso(e.message); }
+    }
+
+    // ---------- Modal: tirar do plano ----------
+    let sairId = null;
+    function abrirSair(id) {
+      const i = integrantes.find(x => x.id === id);
+      if (!i) return;
+      sairId = id;
+      const mes = $('mes').value;
+      const novaQtd = dadosMes.quantidade - 1;
+      $('sairTitulo').textContent = `Tirar ${i.nome} do plano?`;
+      $('sairTexto').textContent = novaQtd > 0
+        ? `A partir de ${nomeMes(mes)}, o plano fica com ${plural(novaQtd)} e cada um paga ${brl(42 / novaQtd)} (hoje é ${brl(dadosMes.valorPorPessoa)}). Os meses anteriores não mudam.`
+        : `A partir de ${nomeMes(mes)}, o plano fica sem integrantes.`;
+      $('sairTexto2').textContent = i.desde >= mes
+        ? 'Como essa pessoa entrou neste mês, as duas opções apagam o cadastro dela.'
+        : '"Saiu a partir deste mês" guarda o histórico até o mês anterior. "Apagar de vez" apaga a pessoa e todos os pagamentos dela, inclusive de meses passados (e isso muda o histórico).';
+      $('modalSair').classList.add('aberto');
+    }
+    function fecharSair() { $('modalSair').classList.remove('aberto'); sairId = null; }
+    $('sairCancelar').onclick = fecharSair;
+    $('modalSair').onclick = (e) => { if (e.target === $('modalSair')) fecharSair(); };
+    $('sairApagar').onclick = async () => {
+      const id = sairId; fecharSair();
+      try { await api(`/api/integrantes/${id}`, { method: 'DELETE' }); aviso('Integrante apagado'); carregar(); }
+      catch (e) { if (logado) aviso(e.message); }
+    };
+    $('sairSaiu').onclick = async () => {
+      const id = sairId; fecharSair();
+      try {
+        await api(`/api/integrantes/${id}/sair`, { method: 'POST', body: JSON.stringify({ mes: $('mes').value }) });
+        aviso('Saída registrada'); carregar();
+      } catch (e) { if (logado) aviso(e.message); }
+    };
+
+    // ---------- Formulário ----------
+    function abrirForm(id) {
+      const i = id ? integrantes.find(x => x.id === id) : null;
+      $('formTitulo').textContent = i ? 'Editar integrante' : 'Novo integrante';
+      $('fId').value = i ? i.id : '';
+      $('fNome').value = i ? i.nome : '';
+      $('fEmail').value = i ? i.email : '';
+      $('fTel').value = i ? i.telefone : '';
+      const qtd = dadosMes.quantidade + (i ? 0 : 1);
+      $('calcValor').textContent = brl(42 / qtd);
+      $('calcConta').textContent = `${brl(42)} ÷ ${plural(qtd)}` + (i ? '' : ' (contando com esta pessoa)');
+      $('fErro').textContent = '';
+      $('modal').classList.add('aberto');
+      $('fNome').focus();
+    }
+    function fecharForm() { $('modal').classList.remove('aberto'); }
+
+    // Máscara simples de telefone: (83) 99999-9999
+    $('fTel').addEventListener('input', (e) => {
+      let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+      if (v.length > 6) v = `(${v.slice(0, 2)}) ${v.slice(2, v.length - 4)}-${v.slice(-4)}`;
+      else if (v.length > 2) v = `(${v.slice(0, 2)}) ${v.slice(2)}`;
+      e.target.value = v;
+    });
+
+    $('btnAdicionar').onclick = () => abrirForm(null);
+    $('btnCancelar').onclick = fecharForm;
+    $('modal').onclick = (e) => { if (e.target === $('modal')) fecharForm(); };
+
+    $('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const id = $('fId').value;
+      const dados = { nome: $('fNome').value, email: $('fEmail').value, telefone: $('fTel').value };
+      if (!id) dados.mes = $('mes').value;
+      try {
+        await api(id ? `/api/integrantes/${id}` : '/api/integrantes', {
+          method: id ? 'PUT' : 'POST', body: JSON.stringify(dados),
+        });
+        fecharForm();
+        aviso(id ? 'Integrante atualizado' : 'Integrante adicionado ✓');
+        carregar();
+      } catch (err) { $('fErro').textContent = err.message; }
+    };
+
+    // ---------- Seleção ----------
+    const sel = new Set();
+
+    function selosEnvio(i) {
+      const nomes = { email: ['✉', 'e-mail'], whatsapp: ['💬', 'WhatsApp'] };
+      return (i.envios || []).map(e => {
+        const [icone, canal] = nomes[e.canal] || ['•', e.canal];
+        const data = new Date(String(e.enviado_em).replace(' ', 'T')).toLocaleDateString('pt-BR');
+        return `<span title="${esc(`Cobrado por ${canal} em ${data}`)}">${icone}</span>`;
+      }).join(' ');
+    }
+
+    function atualizarSel() {
+      const n = sel.size, total = integrantes.length;
+      $('selContagem').textContent = `${n} selecionado${n === 1 ? '' : 's'}`;
+      $('barraSel').classList.toggle('aberta', n > 0);
+      document.body.classList.toggle('com-barra', n > 0);
+      $('selTodos').checked = total > 0 && n === total;
+      $('selTodos').indeterminate = n > 0 && n < total;
+    }
+    function sincronizarChecks() {
+      document.querySelectorAll('.item .check input').forEach(c => { c.checked = sel.has(Number(c.dataset.id)); });
+      atualizarSel();
+    }
+    function alternarSel(id, marcado) { marcado ? sel.add(id) : sel.delete(id); atualizarSel(); }
+    $('selTodos').onchange = (e) => {
+      sel.clear();
+      if (e.target.checked) integrantes.forEach(i => sel.add(i.id));
+      sincronizarChecks();
+    };
+    $('selPendentes').onclick = () => {
+      sel.clear();
+      integrantes.filter(i => !i.pago_em).forEach(i => sel.add(i.id));
+      sincronizarChecks();
+    };
+    $('btnLimpar').onclick = () => { sel.clear(); sincronizarChecks(); };
+
+    // ---------- Configurações e envios ----------
+    let cfgInfo = { config: {}, emailConfigurado: false, whatsappModo: 'link', whatsappCloudConfigurado: false };
+    async function carregarCfg() {
+      try { cfgInfo = await api('/api/configuracoes'); } catch {}
+    }
+
+    const quando = (t) => new Date(String(t).replace(' ', 'T')).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+    async function abrirCfg() {
+      await carregarCfg();
+      const c = cfgInfo.config;
+      $('cPix').value = c.pix || '';
+      $('cAssunto').value = c.email_assunto || '';
+      $('cEmailTexto').value = c.email_texto || '';
+      $('cZapTexto').value = c.whatsapp_texto || '';
+      $('cAtivo').checked = c.lembrete_ativo === '1';
+      $('cDia').value = c.lembrete_dia || '5';
+      $('cfgErro').textContent = '';
+      $('cfgInfo').textContent =
+        `E-mail: ${cfgInfo.emailConfigurado ? 'configurado ✓' : 'não configurado (preencha o .env)'} · ` +
+        `WhatsApp: modo ${cfgInfo.whatsappModo === 'cloud' ? 'cloud (API da Meta)' : 'link (você clica para enviar)'}`;
+      $('modalCfg').classList.add('aberto');
+      try {
+        const e = await api('/api/envios');
+        $('cfgEnvios').innerHTML = e.length ? `
+          <div class="tabela-rolagem"><table>
+            <tr><th>Quando</th><th>Quem</th><th>Canal</th><th>Tipo</th><th>Status</th></tr>
+            ${e.map(x => `<tr><td>${esc(quando(x.enviado_em))}</td><td>${esc(x.nome || '—')}</td><td>${x.canal === 'email' ? '✉ e-mail' : '💬 WhatsApp'}</td><td>${esc(x.tipo)}</td><td ${x.erro ? `title="${esc(x.erro)}"` : ''}>${x.status === 'ok' ? '✓ ok' : '✗ erro'}</td></tr>`).join('')}
+          </table></div>` : '<div class="vazio">Nenhum envio ainda.</div>';
+      } catch {}
+    }
+    function fecharCfg() { $('modalCfg').classList.remove('aberto'); }
+    $('btnConfig').onclick = abrirCfg;
+    $('cfgFechar').onclick = fecharCfg;
+    $('modalCfg').onclick = (e) => { if (e.target === $('modalCfg')) fecharCfg(); };
+    $('formCfg').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/api/configuracoes', { method: 'PUT', body: JSON.stringify({
+          pix: $('cPix').value, email_assunto: $('cAssunto').value, email_texto: $('cEmailTexto').value,
+          whatsapp_texto: $('cZapTexto').value, lembrete_ativo: $('cAtivo').checked, lembrete_dia: Number($('cDia').value),
+        }) });
+        cfgInfo.config = r.config;
+        aviso('Configurações salvas ✓');
+        fecharCfg();
+      } catch (err) { $('cfgErro').textContent = err.message; }
+    };
+
+    // ---------- Envio de cobranças ----------
+    function el(tag, classe, texto) {
+      const n = document.createElement(tag);
+      if (classe) n.className = classe;
+      if (texto !== undefined) n.textContent = texto;
+      return n;
+    }
+    function fecharEnvio() { $('modalEnvio').classList.remove('aberto'); }
+    $('envFechar').onclick = fecharEnvio;
+    $('modalEnvio').onclick = (e) => { if (e.target === $('modalEnvio')) fecharEnvio(); };
+
+    function telaEnvio(titulo, corpo, confirmar, aoConfirmar, fecharTxt = 'Cancelar') {
+      $('envTitulo').textContent = titulo;
+      $('envCorpo').replaceChildren(...corpo);
+      $('envFechar').textContent = fecharTxt;
+      $('envFechar').disabled = false;
+      const b = $('envConfirmar');
+      b.hidden = !confirmar;
+      b.disabled = false;
+      b.textContent = confirmar || '';
+      b.onclick = aoConfirmar;
+      $('modalEnvio').classList.add('aberto');
+    }
+
+    function listaResultados(resultados) {
+      const caixa = el('div');
+      for (const r of resultados) {
+        const linha = el('div', 'res-linha');
+        const nome = el('span', r.ok ? 'res-ok' : '', `${r.ok ? '✓' : '✗'} ${r.nome}`);
+        linha.append(nome);
+        if (!r.ok) linha.append(el('span', 'res-erro', r.erro || 'Erro'));
+        if (r.ok && r.previa && r.previa.startsWith('https://')) {
+          const a = el('a', 'btn-zap', 'Ver prévia');
+          a.href = r.previa; a.target = '_blank'; a.rel = 'noopener';
+          linha.append(a);
+        }
+        caixa.append(linha);
+      }
+      return caixa;
+    }
+
+    async function iniciarEnvio(canal) {
+      const ids = [...sel];
+      if (!ids.length) return;
+      const mes = $('mes').value;
+      const nomeCanal = canal === 'email' ? 'e-mail' : 'WhatsApp';
+      await carregarCfg();
+      try {
+        const pv = await api('/api/previa', { method: 'POST', body: JSON.stringify({ ids, mes }) });
+        const corpo = [el('p', '', `Vai enviar por ${nomeCanal} para ${ids.length} pessoa${ids.length === 1 ? '' : 's'}. Prévia para ${pv.nome}:`)];
+        const caixa = el('div', 'previa');
+        if (canal === 'email') caixa.append(el('b', '', pv.assunto), document.createTextNode(pv.email));
+        else caixa.textContent = pv.whatsapp;
+        corpo.push(caixa);
+        if (pv.semPix) corpo.push(el('div', 'aviso-pix', '⚠ A chave Pix ainda não está configurada (⚙ Configurações).'));
+        if (canal === 'email' && !cfgInfo.emailConfigurado) corpo.push(el('div', 'aviso-pix', 'Configure o e-mail no arquivo .env'));
+        if (canal === 'whatsapp' && cfgInfo.whatsappModo === 'cloud') corpo.push(el('p', '', 'Modo cloud: a mensagem real é o template aprovado na Meta, com nome, valor e mês.'));
+
+        const rotulo = canal === 'email' ? 'Enviar e-mail' : (cfgInfo.whatsappModo === 'cloud' ? 'Enviar WhatsApp' : 'Continuar');
+        telaEnvio(`Enviar ${nomeCanal}`, corpo, rotulo, () => confirmarEnvio(canal, ids, mes));
+      } catch (e) { if (logado) aviso(e.message); }
+    }
+
+    async function confirmarEnvio(canal, ids, mes) {
+      const corpoPost = JSON.stringify({ ids, mes });
+      const botao = $('envConfirmar');
+      try {
+        if (canal === 'whatsapp' && cfgInfo.whatsappModo !== 'cloud') {
+          const { links } = await api('/api/whatsapp/links', { method: 'POST', body: corpoPost });
+          const caixa = el('div');
+          for (const l of links) {
+            const linha = el('div', 'res-linha');
+            const nome = el('span', '', l.nome);
+            const a = el('a', 'btn-zap', 'Abrir WhatsApp');
+            if (l.link.startsWith('https://wa.me/')) a.href = l.link;
+            a.target = '_blank'; a.rel = 'noopener';
+            a.onclick = () => {
+              if (a.dataset.feito) return;
+              a.dataset.feito = '1';
+              nome.textContent = `✓ ${l.nome} — enviado`; nome.className = 'res-ok';
+              api('/api/whatsapp/marcar', { method: 'POST', body: JSON.stringify({ id: l.id, mes }) }).then(carregar).catch(() => {});
+            };
+            linha.append(nome, a); caixa.append(linha);
+          }
+          telaEnvio('Abrir WhatsApp', [el('p', '', 'Toque em "Abrir WhatsApp" para cada pessoa e envie a mensagem lá.'), caixa], null, null, 'Fechar');
+          return;
+        }
+        botao.disabled = true; $('envFechar').disabled = true;
+        botao.textContent = 'Enviando…';
+        const rota = canal === 'email' ? '/api/enviar/email' : '/api/enviar/whatsapp';
+        const { resultados } = await api(rota, { method: 'POST', body: corpoPost });
+        const ok = resultados.filter(r => r.ok).length;
+        telaEnvio('Resultado do envio', [el('p', '', `${ok} de ${resultados.length} enviado${ok === 1 ? '' : 's'}.`), listaResultados(resultados)], null, null, 'Fechar');
+        carregar();
+      } catch (e) {
+        if (!logado) return;
+        telaEnvio('Não foi possível enviar', [el('div', 'res-erro', e.message)], null, null, 'Fechar');
+      }
+    }
+
+    $('btnEnvEmail').onclick = () => iniciarEnvio('email');
+    $('btnEnvZap').onclick = () => iniciarEnvio('whatsapp');
+
+    // ---------- Início: verifica a sessão ----------
+    fetch('/api/sessao').then(r => r.json())
+      .then(s => (s.logado ? mostrarSistema() : mostrarLogin()))
+      .catch(mostrarLogin);
+  </script>
+</body>
+</html>

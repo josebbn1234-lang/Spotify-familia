@@ -410,7 +410,9 @@ function registrarEnvio(integranteId, mes, canal, tipo, status, erro = null) {
 }
 
 // --- E-mail ---
-const emailConfigurado = () => !!(process.env.EMAIL_USUARIO && process.env.EMAIL_SENHA_APP);
+// Dois jeitos de enviar: API do Brevo (HTTPS, funciona em hospedagens que bloqueiam SMTP) ou SMTP (Gmail)
+const usaBrevo = () => !!process.env.BREVO_API_KEY;
+const emailConfigurado = () => !!process.env.EMAIL_USUARIO && (usaBrevo() || !!process.env.EMAIL_SENHA_APP);
 const ERRO_EMAIL = 'Configure o e-mail no arquivo .env';
 
 function criarTransporte() {
@@ -420,12 +422,34 @@ function criarTransporte() {
     port,
     secure: port === 465,
     auth: { user: process.env.EMAIL_USUARIO, pass: process.env.EMAIL_SENHA_APP },
+    // prazos curtos: se a rede bloquear o SMTP, falha logo com mensagem em vez de travar
+    connectionTimeout: 12000, greetingTimeout: 12000, socketTimeout: 20000,
   });
+}
+
+async function enviarPeloBrevo(pessoa, m) {
+  const base = process.env.BREVO_API_BASE || 'https://api.brevo.com/v3';
+  const r = await fetch(`${base}/smtp/email`, {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({
+      sender: { name: process.env.EMAIL_NOME_REMETENTE || 'Spotify Família', email: process.env.EMAIL_USUARIO },
+      to: [{ email: pessoa.email, name: pessoa.nome }],
+      subject: m.assunto,
+      htmlContent: emailHtml(m),
+      textContent: emailTextoPuro(m),
+    }),
+  });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    throw new Error(d.message || `Erro ${r.status} do Brevo`);
+  }
 }
 
 // Envia para várias pessoas, uma por vez, com intervalo entre elas
 async function enviarEmails(pessoas, mes, tipo) {
-  const transporte = criarTransporte();
+  const transporte = usaBrevo() ? null : criarTransporte();
   const cfg = lerConfig();
   const qtd = contarAtivos(mes);
   const resultados = [];
@@ -434,6 +458,12 @@ async function enviarEmails(pessoas, mes, tipo) {
     const p = pessoas[k];
     try {
       const m = montarMensagens(p, mes, cfg, qtd);
+      if (usaBrevo()) {
+        await enviarPeloBrevo(p, m);
+        registrarEnvio(p.id, mes, 'email', tipo, 'ok');
+        resultados.push({ id: p.id, nome: p.nome, ok: true });
+        continue;
+      }
       const info = await transporte.sendMail({
         from: { name: process.env.EMAIL_NOME_REMETENTE || 'Spotify Família', address: process.env.EMAIL_USUARIO },
         to: p.email,

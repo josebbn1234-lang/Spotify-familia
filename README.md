@@ -72,6 +72,12 @@ Como criar a **senha de app** do Gmail:
 
 Não use a senha normal da conta: só a senha de app funciona. Os e-mails saem um por vez, com 1 segundo de intervalo. (Opcional, para testes: `EMAIL_HOST` e `EMAIL_PORT` trocam o servidor SMTP; por padrão é o `smtp.gmail.com`.)
 
+#### Hospedagem que bloqueia SMTP (Railway, por exemplo)
+Se o envio der `Connection timeout`, a plataforma está bloqueando o SMTP do Gmail. Use a API do Brevo (HTTPS, plano grátis):
+1. Crie uma conta em https://www.brevo.com e, em **Senders, Domains & Dedicated IPs → Senders**, adicione e confirme o e-mail remetente (o mesmo de `EMAIL_USUARIO`).
+2. Em **SMTP & API → API Keys**, gere uma chave e coloque em `BREVO_API_KEY`.
+3. Com `BREVO_API_KEY` definida, o sistema envia pelo Brevo e `EMAIL_SENHA_APP` não é mais necessário.
+
 ### WhatsApp (`WHATSAPP_MODO` no `.env`)
 **Modo `link` (padrão, grátis):** o sistema gera um link `wa.me` com a mensagem pronta para cada pessoa. Você toca em "Abrir WhatsApp", o WhatsApp abre com o texto e você aperta enviar. Ao tocar, a pessoa fica marcada como enviada (✓).
 

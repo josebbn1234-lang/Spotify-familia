@@ -4,10 +4,11 @@
   "description": "Controle de pagamentos do plano Spotify Família (até 6 integrantes)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "tunel": "cloudflared tunnel --url http://localhost:3000 --no-autoupdate"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=24"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

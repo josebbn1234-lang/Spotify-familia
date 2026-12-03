@@ -155,6 +155,10 @@ const BLOQUEIO_MS = 60 * 1000;
 
 // ---------- App ----------
 const app = express();
+// Atrás do Cloudflare Tunnel (que fala com o servidor via localhost): confia no IP e no HTTPS informados por ele
+// (em hospedagem na nuvem, defina TRUST_PROXY=1 para confiar no proxy da plataforma)
+const tp = process.env.TRUST_PROXY;
+app.set('trust proxy', tp === undefined ? 'loopback' : (/^\d+$/.test(tp) ? Number(tp) : tp));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -187,14 +191,14 @@ app.post('/api/login', (req, res) => {
   tentativas.delete(ip);
   const token = crypto.randomBytes(32).toString('hex');
   sessoes.set(token, { usuario: LOGIN_USUARIO, expira: Date.now() + SETE_DIAS });
-  res.cookie('sessao', token, { ...COOKIE_OPCOES, maxAge: SETE_DIAS });
+  res.cookie('sessao', token, { ...COOKIE_OPCOES, secure: req.secure, maxAge: SETE_DIAS });
   res.json({ ok: true });
 });
 
 app.post('/api/logout', (req, res) => {
   const s = sessaoAtual(req);
   if (s) sessoes.delete(s.token);
-  res.clearCookie('sessao', COOKIE_OPCOES);
+  res.clearCookie('sessao', { ...COOKIE_OPCOES, secure: req.secure });
   res.json({ ok: true });
 });
 

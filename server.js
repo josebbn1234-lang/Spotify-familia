@@ -411,8 +411,10 @@ function registrarEnvio(integranteId, mes, canal, tipo, status, erro = null) {
 
 // --- E-mail ---
 // Dois jeitos de enviar: API do Brevo (HTTPS, funciona em hospedagens que bloqueiam SMTP) ou SMTP (Gmail)
-const usaBrevo = () => !!process.env.BREVO_API_KEY;
-const emailConfigurado = () => !!process.env.EMAIL_USUARIO && (usaBrevo() || !!process.env.EMAIL_SENHA_APP);
+const usaAppsScript = () => !!(process.env.EMAIL_APPS_SCRIPT_URL && process.env.EMAIL_APPS_SCRIPT_TOKEN);
+const usaBrevo = () => !usaAppsScript() && !!process.env.BREVO_API_KEY;
+const emailConfigurado = () =>
+  usaAppsScript() || (!!process.env.EMAIL_USUARIO && (usaBrevo() || !!process.env.EMAIL_SENHA_APP));
 const ERRO_EMAIL = 'Configure o e-mail no arquivo .env';
 
 function criarTransporte() {
@@ -425,6 +427,28 @@ function criarTransporte() {
     // prazos curtos: se a rede bloquear o SMTP, falha logo com mensagem em vez de travar
     connectionTimeout: 12000, greetingTimeout: 12000, socketTimeout: 20000,
   });
+}
+
+// Google Apps Script (grátis): o script do Google envia pelo Gmail de quem o publicou
+async function enviarPeloAppsScript(pessoa, m) {
+  const r = await fetch(process.env.EMAIL_APPS_SCRIPT_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      token: process.env.EMAIL_APPS_SCRIPT_TOKEN,
+      to: pessoa.email,
+      subject: m.assunto,
+      html: emailHtml(m),
+      text: emailTextoPuro(m),
+      senderName: process.env.EMAIL_NOME_REMETENTE || 'Spotify Família',
+    }),
+  });
+  const texto = await r.text();
+  let d = null;
+  try { d = JSON.parse(texto); } catch {}
+  if (!d) throw new Error('O Apps Script não respondeu como esperado (confira a implantação: acesso "Qualquer pessoa").');
+  if (!d.ok) throw new Error(d.erro || 'Erro no Apps Script');
 }
 
 async function enviarPeloBrevo(pessoa, m) {
@@ -449,7 +473,7 @@ async function enviarPeloBrevo(pessoa, m) {
 
 // Envia para várias pessoas, uma por vez, com intervalo entre elas
 async function enviarEmails(pessoas, mes, tipo) {
-  const transporte = usaBrevo() ? null : criarTransporte();
+  const transporte = usaBrevo() || usaAppsScript() ? null : criarTransporte();
   const cfg = lerConfig();
   const qtd = contarAtivos(mes);
   const resultados = [];
@@ -458,8 +482,8 @@ async function enviarEmails(pessoas, mes, tipo) {
     const p = pessoas[k];
     try {
       const m = montarMensagens(p, mes, cfg, qtd);
-      if (usaBrevo()) {
-        await enviarPeloBrevo(p, m);
+      if (usaBrevo() || usaAppsScript()) {
+        await (usaAppsScript() ? enviarPeloAppsScript(p, m) : enviarPeloBrevo(p, m));
         registrarEnvio(p.id, mes, 'email', tipo, 'ok');
         resultados.push({ id: p.id, nome: p.nome, ok: true });
         continue;

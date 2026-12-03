@@ -72,6 +72,17 @@ Como criar a **senha de app** do Gmail:
 
 Não use a senha normal da conta: só a senha de app funciona. Os e-mails saem um por vez, com 1 segundo de intervalo. (Opcional, para testes: `EMAIL_HOST` e `EMAIL_PORT` trocam o servidor SMTP; por padrão é o `smtp.gmail.com`.)
 
+#### E-mail grátis pelo Apps Script (recomendado em hospedagem que bloqueia SMTP)
+O Railway bloqueia o SMTP do Gmail (`Connection timeout`). Este jeito usa um mini-script do Google, grátis, e o e-mail sai do seu Gmail (limite do Gmail comum: cerca de 100 e-mails por dia):
+1. Entre em https://script.google.com com o Gmail remetente e clique em **Novo projeto**.
+2. Apague o código que vem e cole o conteúdo de `apps-script/enviar-email.gs`. Troque `COLE_AQUI_O_TOKEN` por uma senha longa que você inventar.
+3. Clique em **Implantar → Nova implantação → Tipo: App da Web**. Em "Executar como" deixe **Eu**; em "Quem pode acessar" escolha **Qualquer pessoa**. Clique em Implantar e autorize o acesso ao Gmail quando o Google pedir ("Avançado → Acessar ... (não seguro)" é normal, o script é seu).
+4. Copie a **URL do app da Web** (termina em `/exec`).
+5. No site (variáveis do Railway) ou no `.env`, defina `EMAIL_APPS_SCRIPT_URL` (a URL) e `EMAIL_APPS_SCRIPT_TOKEN` (o mesmo token do script). Quando essas duas existem, elas têm prioridade sobre Brevo e SMTP.
+
+#### Alternativa: Brevo (API)
+Se preferir, o Brevo também funciona (pode exigir plano pago conforme a conta). Veja abaixo.
+
 #### Hospedagem que bloqueia SMTP (Railway, por exemplo)
 Se o envio der `Connection timeout`, a plataforma está bloqueando o SMTP do Gmail. Use a API do Brevo (HTTPS, plano grátis):
 1. Crie uma conta em https://www.brevo.com e, em **Senders, Domains & Dedicated IPs → Senders**, adicione e confirme o e-mail remetente (o mesmo de `EMAIL_USUARIO`).
